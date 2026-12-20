@@ -2,7 +2,8 @@ window.ArchiveStorage = (function () {
   const KEYS = {
     detective: 'mystery_notebook_master_v1',
     ciphermaze: 'cipher_maze_master_v1',
-    prince: 'prince_platformer_master_v1'
+    prince: 'prince_platformer_master_v1',
+    crossword: 'crossword_master_v1'
   };
   const LEGACY = {
     detective: ['mystery_notebook_progress_v1', 'detective_game_progress_v1'],

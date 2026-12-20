@@ -1,198 +1,160 @@
-window.ArchivePortal = (function () {
+(function () {
+  const DEFAULT_GENRES = [
+    { id: 'detective',  code: 'GENRE 01', shortTitle: '사건수첩',   title: '미스터리 사건 수첩', total: 15, unit: 'EP',   baseDir: 'games/detective',  cover: 'assets/cover_detective.png',  desc: '단서와 알리바이를 조합해 사건의 진실을 밝히는 추리 아카이브.' },
+    { id: 'ciphermaze', code: 'GENRE 02', shortTitle: '금고미로',   title: '비밀 금고의 미로',   total: 7,  unit: '층',   baseDir: 'games/ciphermaze', cover: 'assets/cover_ciphermaze.png', desc: '층별 암호 해독과 경로 설계로 금고의 봉인을 해제하는 퍼즐.' },
+    { id: 'prince',     code: 'GENRE 03', shortTitle: '시간성채',   title: '시간의 성채',       total: 2,  unit: '층',   baseDir: 'games/prince',     cover: 'assets/cover_prince.png',     desc: '함정과 검술 액션을 돌파하며 성채를 오르는 2D 플랫포머.' },
+    { id: 'crossword',  code: 'GENRE 04', shortTitle: '크로스워드', title: '크로스워드',        total: 23, unit: '문항', baseDir: 'games/crossword',  cover: 'assets/cover_crossword.png',  desc: '교양·사자성어·역사 단서를 연결해 10×10 격자를 완성하는 퍼즐.' }
+  ];
+
+  let activeFilter = 'all';
   let activeGenreId = null;
 
-  function loadCssOnce(href) {
-    if (!href) return;
-    if (document.querySelector(`link[data-genre-css="${href}"]`)) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = href;
-    link.dataset.genreCss = href;
-    document.head.appendChild(link);
+  function getRegistry() {
+    if (Array.isArray(window.GENRE_REGISTRY) && window.GENRE_REGISTRY.length > 0) {
+      return window.GENRE_REGISTRY.map((item) => {
+        const fallback = DEFAULT_GENRES.find((d) => d.id === item.id) || {};
+        return { ...fallback, ...item };
+      });
+    }
+    return DEFAULT_GENRES;
   }
 
-  function loadScriptOnce(src) {
-    return new Promise((resolve, reject) => {
-      if (!src) {
-        reject(new Error('appFile 경로가 비어 있습니다.'));
-        return;
-      }
-      const existing = document.querySelector(`script[data-genre-app="${src}"]`);
-      if (existing) {
-        if (existing.dataset.loaded === '1') {
-          resolve();
-          return;
-        }
-        if (existing.dataset.failed === '1') {
-          reject(new Error(`스크립트 로드 실패: ${src}`));
-          return;
-        }
-        existing.addEventListener('load', () => resolve(), { once: true });
-        existing.addEventListener('error', () => reject(new Error(`스크립트 로드 실패: ${src}`)), { once: true });
-        return;
-      }
-      const s = document.createElement('script');
-      s.src = src;
-      s.dataset.genreApp = src;
-      s.onload = () => {
-        s.dataset.loaded = '1';
-        resolve();
-      };
-      s.onerror = () => {
-        s.dataset.failed = '1';
-        reject(new Error(`스크립트 로드 실패: ${src}`));
-      };
-      document.body.appendChild(s);
-    });
+  function getGenreProgress(genreId) {
+    if (!window.ArchiveStorage || typeof window.ArchiveStorage.getProgress !== 'function') return [];
+    const raw = window.ArchiveStorage.getProgress(genreId);
+    return Array.isArray(raw) ? raw : [];
   }
 
   function refreshSummary() {
-    const registry = window.GENRE_REGISTRY || [];
-    let totalDone = 0;
-    let totalAll = 0;
-    registry.forEach(g => {
-      const done = window.ArchiveStorage.getProgress(g.id).length;
-      totalDone += done;
-      totalAll += g.totalCount;
-    });
-    const statEl = document.getElementById('global-stat-pill');
-    if (statEl) {
-      statEl.textContent = `통합 정복: ${totalDone} / ${totalAll}`;
+    const genres = getRegistry();
+    const totalCount = genres.reduce((sum, g) => sum + Number(g.total || 0), 0);
+    const solvedCount = genres.reduce((sum, g) => sum + getGenreProgress(g.id).length, 0);
+    const summaryEl = document.getElementById('portalSummary');
+    if (summaryEl) {
+      summaryEl.textContent = `통합 정복: ${solvedCount} / ${totalCount}`;
     }
   }
 
+  function renderQuickBar(genres) {
+    const bar = document.getElementById('portalQuickBar');
+    if (!bar) return;
+
+    const chips = [
+      { id: 'all', label: '전체' },
+      ...genres.map((g) => ({ id: g.id, label: g.shortTitle || g.title }))
+    ];
+
+    bar.innerHTML = chips.map((c) => `
+      <button type="button" class="portal-chip ${activeFilter === c.id ? 'active' : ''}" data-filter="${c.id}">
+        ${c.label}
+      </button>
+    `).join('');
+
+    bar.querySelectorAll('[data-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.filter;
+        activeFilter = target;
+        if (target !== 'all') {
+          openGenre(target);
+        } else {
+          showLobby();
+        }
+      });
+    });
+  }
+
   function renderLobby() {
-    if (activeGenreId && window.GameModules && window.GameModules[activeGenreId] && typeof window.GameModules[activeGenreId].unmount === 'function') {
-      window.GameModules[activeGenreId].unmount();
-    }
-    activeGenreId = null;
+    const lobbyEl = document.getElementById('portalLobby');
+    const stageEl = document.getElementById('portalStage');
+    if (!lobbyEl || !stageEl) return;
 
-    document.getElementById('btn-back-lobby').style.display = 'none';
-    const host = document.getElementById('portal-host');
-    const registry = window.GENRE_REGISTRY || [];
+    const genres = getRegistry();
+    renderQuickBar(genres);
 
-    const cardsHtml = registry.map(g => {
-      const completed = window.ArchiveStorage.getProgress(g.id);
-      const count = completed.length;
-      const pct = Math.min(100, Math.round((count / g.totalCount) * 100));
-      const rank = g.getRank ? g.getRank(count) : '';
+    const visibleGenres = activeFilter === 'all'
+      ? genres
+      : genres.filter((g) => g.id === activeFilter);
 
-      const coverHtml = g.id === 'ciphermaze'
-        ? `<div class="genre-cover maze-pattern">🧭🔐🧩<div class="genre-cover-overlay"><span class="genre-badge">${g.badge}</span><span class="genre-rank-tag">${rank}</span></div></div>`
-        : g.id === 'prince'
-        ? `<div class="genre-cover prince-pattern">⚔️🔥🏰<div class="genre-cover-overlay"><span class="genre-badge">${g.badge}</span><span class="genre-rank-tag">${rank}</span></div></div>`
-        : `<div class="genre-cover" style="background-image:url('${g.coverImage}')"><div class="genre-cover-overlay"><span class="genre-badge">${g.badge}</span><span class="genre-rank-tag">${rank}</span></div></div>`;
+    lobbyEl.style.display = 'grid';
+    stageEl.style.display = 'none';
 
+    lobbyEl.innerHTML = visibleGenres.map((g) => {
+      const done = getGenreProgress(g.id).length;
+      const coverSrc = g.cover || '';
       return `
-        <article class="genre-card" style="--card-accent:${g.themeAccent};">
-          ${coverHtml}
-          <div class="genre-body">
-            <h2 class="genre-title">${g.icon} ${g.title}</h2>
-            <div class="genre-subtitle">${g.subtitle}</div>
-            <div class="genre-release-pill">📢 ${g.releaseLabel || `총 ${g.totalCount}개 출시`}</div>
-            <p class="genre-desc">${g.description}</p>
-            <div class="genre-progress-wrap">
-              <div class="genre-progress-labels">
-                <span>진행률: ${count} / ${g.totalCount} ${g.unitLabel} 완료</span>
-                <span>${pct}%</span>
+        <article class="genre-card" data-genre-id="${g.id}">
+          <div class="genre-cover">
+            ${coverSrc
+              ? `<img src="${coverSrc}" alt="${g.title} 대표 이미지" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />`
+              : ''}
+            <div class="genre-cover-fallback" style="${coverSrc ? 'display:none;' : 'display:flex;'}">${g.code || 'GENRE'}</div>
+          </div>
+          <div class="genre-card-body">
+            <div>
+              <div class="genre-card-top">
+                <span>${g.code || 'GENRE'} · ${done} / ${g.total}</span>
               </div>
-              <div class="genre-progress-bar">
-                <div class="genre-progress-fill" style="width:${pct}%;"></div>
-              </div>
+              <h2>${g.title}</h2>
+              <p class="genre-desc">${g.desc || ''}</p>
             </div>
-            <button class="btn-launch-genre" data-launch="${g.id}">${g.actionLabel}</button>
+            <div class="genre-card-footer">
+              <span class="genre-meta">진행: ${done} / ${g.total}${g.unit ? ` ${g.unit}` : ''}</span>
+              <button type="button" class="portal-btn primary" data-open="${g.id}">바로 시작</button>
+            </div>
           </div>
         </article>
       `;
     }).join('');
 
-    host.innerHTML = `
-      <div class="lobby-container">
-        <section class="lobby-hero">
-          <span class="hero-kicker">MYSTERY &amp; PUZZLE ARCHIVE</span>
-          <h1>미스터리 &amp; 암호 퍼즐 아카이브</h1>
-          <p>클래식 추리 수사부터 셜록 홈즈 치환 암호·변형 수도쿠 미궁까지, 장르별 독립 모듈로 구성된 전용 두뇌 추리 컬렉션입니다.</p>
-        </section>
-        <section class="genre-grid">
-          ${cardsHtml}
-        </section>
-      </div>
-    `;
-
-    host.querySelectorAll('[data-launch]').forEach(btn => {
-      btn.onclick = () => launchGenre(btn.dataset.launch);
+    lobbyEl.querySelectorAll('[data-open]').forEach((btn) => {
+      btn.addEventListener('click', () => openGenre(btn.dataset.open));
     });
 
     refreshSummary();
   }
 
-  async function launchGenre(genreId) {
-    const meta = (window.GENRE_REGISTRY || []).find(g => g.id === genreId);
-    if (!meta) return;
+  async function openGenre(genreId) {
+    const genres = getRegistry();
+    const genre = genres.find((g) => g.id === genreId);
+    if (!genre) return;
 
-    const host = document.getElementById('portal-host');
+    activeGenreId = genre.id;
+    activeFilter = genre.id;
+    renderQuickBar(genres);
 
-    try {
-      if (activeGenreId && window.GameModules && window.GameModules[activeGenreId] && typeof window.GameModules[activeGenreId].unmount === 'function') {
-        window.GameModules[activeGenreId].unmount();
-      }
+    const lobbyEl = document.getElementById('portalLobby');
+    const stageEl = document.getElementById('portalStage');
+    const backBtn = document.getElementById('backToLobbyBtn');
+    if (lobbyEl) lobbyEl.style.display = 'none';
+    if (stageEl) stageEl.style.display = 'block';
+    if (backBtn) backBtn.style.display = 'inline-flex';
 
-      loadCssOnce(meta.cssFile);
-      await loadScriptOnce(meta.appFile);
-
-      const mod = window.GameModules && window.GameModules[genreId];
-      if (!mod || typeof mod.mount !== 'function') {
-        throw new Error(`모듈 mount 누락: window.GameModules.${genreId}`);
-      }
-
-      activeGenreId = genreId;
-      document.getElementById('btn-back-lobby').style.display = 'inline-block';
-
-      await mod.mount(host, meta.baseDir);
-      window.scrollTo(0, 0);
-    } catch (err) {
-      console.error(err);
-      document.getElementById('btn-back-lobby').style.display = 'inline-block';
-      const resolvedUrl = meta.appFile ? new URL(meta.appFile, window.location.href).href : '(없음)';
-      host.innerHTML = `
-        <div class="lobby-container" style="padding:32px;">
-          <h2>모듈을 열지 못했습니다</h2>
-          <p>${err && err.message ? err.message : '알 수 없는 오류'}</p>
-          <p>확인 경로: <code>${meta.appFile || '(없음)'}</code> / <code>${meta.cssFile || '(없음)'}</code></p>
-          <p>요청 URL: <code>${resolvedUrl}</code></p>
-          <button class="btn-launch-genre" id="btn-retry-lobby">로비로 돌아가기</button>
-        </div>
-      `;
-      document.getElementById('btn-retry-lobby').onclick = renderLobby;
+    const mod = window.GameModules && window.GameModules[genre.id];
+    if (mod && typeof mod.mount === 'function') {
+      await mod.mount(stageEl, genre.baseDir || `games/${genre.id}`);
+    } else if (stageEl) {
+      stageEl.innerHTML = `<p>${genre.title} 모듈을 찾지 못했습니다.</p>`;
     }
+    refreshSummary();
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('portal-brand').onclick = renderLobby;
-    document.getElementById('btn-back-lobby').onclick = renderLobby;
-
-    const modal = document.getElementById('portal-backup-modal');
-    document.getElementById('btn-global-backup').onclick = () => {
-      document.getElementById('portal-export-code').value = window.ArchiveStorage.exportAll(window.GENRE_REGISTRY);
-      document.getElementById('portal-import-code').value = '';
-      modal.style.display = 'flex';
-    };
-    document.getElementById('btn-portal-close').onclick = () => { modal.style.display = 'none'; };
-    document.getElementById('btn-portal-import').onclick = () => {
-      try {
-        const raw = document.getElementById('portal-import-code').value;
-        window.ArchiveStorage.importAll(raw, window.GENRE_REGISTRY);
-        modal.style.display = 'none';
-        if (activeGenreId) launchGenre(activeGenreId);
-        else renderLobby();
-        alert('모든 장르의 플레이 기록이 성공적으로 복원되었습니다!');
-      } catch (e) {
-        alert('올바르지 않은 통합 백업 코드입니다.');
-      }
-    };
-
+  function showLobby() {
+    const prevMod = activeGenreId && window.GameModules && window.GameModules[activeGenreId];
+    if (prevMod && typeof prevMod.unmount === 'function') {
+      prevMod.unmount();
+    }
+    activeGenreId = null;
+    activeFilter = 'all';
+    const backBtn = document.getElementById('backToLobbyBtn');
+    if (backBtn) backBtn.style.display = 'none';
     renderLobby();
-  });
+  }
 
-  return { renderLobby, launchGenre, refreshSummary };
+  function init() {
+    document.getElementById('backToLobbyBtn')?.addEventListener('click', showLobby);
+    renderLobby();
+  }
+
+  window.ArchivePortal = { init, openGenre, showLobby, refreshSummary };
+  document.addEventListener('DOMContentLoaded', init);
 })();

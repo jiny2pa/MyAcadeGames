@@ -1,47 +1,40 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>미스터리 &amp; 암호 퍼즐 아카이브</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#090c14" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MYSTERY ARCHIVE</title>
   <link rel="stylesheet" href="portal/portal.css" />
+  <link rel="stylesheet" href="games/detective/css/style.css" />
+  <link rel="stylesheet" href="games/ciphermaze/css/style.css" />
+  <link rel="stylesheet" href="games/prince/css/style.css" />
+  <link rel="stylesheet" href="games/crossword/css/style.css" />
 </head>
 <body>
-  <header class="global-topbar">
-    <div class="topbar-left">
-      <div class="portal-brand" id="portal-brand">🏛️ <span>MYSTERY</span> ARCHIVE <span class="app-version-badge">v0.27</span></div>
-      <button class="btn-back-lobby" id="btn-back-lobby" style="display:none;">← 전체 장르 로비</button>
-    </div>
-    <div class="topbar-right">
-      <div class="global-stat-pill" id="global-stat-pill">통합 정복: 0 / 24</div>
-      <button class="btn-global-backup" id="btn-global-backup">💾 통합 기록 백업/복원</button>
-    </div>
-  </header>
-
-  <div id="portal-host"></div>
-
-  <!-- 통합 백업/복원 모달 -->
-  <div class="portal-modal-backdrop" id="portal-backup-modal" style="display:none;">
-    <div class="portal-modal-card">
-      <h3>💾 전체 장르 통합 기록 백업 &amp; 복원</h3>
-      <p class="portal-modal-desc">〈미스터리 사건 수첩〉, 〈비밀 금고의 미로〉, 〈시간의 성채〉의 모든 해결 기록이 하나의 코드로 통합 백업됩니다. 다른 기기(태블릿 ↔ 스마트폰)에서 불러오면 기존 기록에 안전하게 합쳐집니다.</p>
-      <label class="portal-modal-label">내 현재 통합 백업 코드 (복사용):</label>
-      <input type="text" id="portal-export-code" class="portal-modal-input" readonly />
-      <label class="portal-modal-label" style="margin-top:12px;">백업 코드 불러오기:</label>
-      <input type="text" id="portal-import-code" class="portal-modal-input" placeholder="여기에 통합 백업 코드를 붙여넣으세요" />
-      <div class="portal-modal-actions">
-        <button class="btn-p-modal secondary" id="btn-portal-close">닫기</button>
-        <button class="btn-p-modal primary" id="btn-portal-import">기록 복원하기</button>
+  <div class="portal-shell">
+    <header class="portal-header">
+      <div class="portal-brand">
+        <h1>MYSTERY ARCHIVE</h1>
+        <span class="portal-ver">v0.30</span>
+        <button type="button" id="backToLobbyBtn" class="portal-btn" style="display:none;">← 전체 장르 로비</button>
       </div>
-    </div>
+      <div class="portal-actions">
+        <span id="portalSummary" class="portal-summary">통합 정복: 0 / 47</span>
+        <button type="button" id="backupBtn" class="portal-btn">통합 기록 백업/복원</button>
+      </div>
+    </header>
+
+    <nav id="portalQuickBar" class="portal-quickbar" aria-label="장르 바로가기"></nav>
+    <main id="portalLobby" class="portal-grid"></main>
+    <section id="portalStage" class="portal-stage" style="display:none;"></section>
   </div>
 
   <script src="shared/storage.js"></script>
   <script src="portal/registry.js"></script>
+  <script src="games/detective/js/app.js"></script>
+  <script src="games/ciphermaze/js/app.js"></script>
+  <script src="games/prince/js/app.js"></script>
+  <script src="games/crossword/js/app.js"></script>
   <script src="portal/portal.js"></script>
 </body>
 </html>
