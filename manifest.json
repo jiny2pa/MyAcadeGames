@@ -1,0 +1,9 @@
+{
+  "name": "미스터리 & 암호 퍼즐 아카이브",
+  "short_name": "MYSTERY ARCHIVE",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#070914",
+  "theme_color": "#090c14"
+}

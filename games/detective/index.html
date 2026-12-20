@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>미스터리 사건 수첩 · 명탐정 에디션</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="notebook-shell">
+    <header class="top-header">
+      <div class="brand-area">
+        <span class="badge">DETECTIVE CASEBOOK · MASTER EDITION</span>
+        <h1 id="app-title" title="5번 연속 클릭 시 좌표 확인 모드 전환">미스터리 사건 수첩</h1>
+      </div>
+      <div class="header-status">
+        <div class="rank-badge" id="rank-badge">🏅 견습 탐정</div>
+        <div class="progress-summary" id="progress-summary">해결: 0 / 8</div>
+        <button class="btn-mini" id="btn-backup-modal" title="기록 백업/복원">💾 기록 관리</button>
+      </div>
+    </header>
+
+    <nav class="case-tabs" id="case-tabs" aria-label="사건 목록"></nav>
+
+    <main id="game-container" class="game-container">
+      <div class="loading-box">사건 파일을 불러오는 중입니다...</div>
+    </main>
+  </div>
+
+  <!-- 백업/복원 모달 -->
+  <div class="modal-backdrop" id="backup-modal" style="display:none;">
+    <div class="modal-card">
+      <h3>💾 탐정 수첩 기록 백업 &amp; 복원</h3>
+      <p class="modal-desc">같은 브라우저에서는 해결 기록이 자동 유지됩니다. 다른 기기(핸드폰 ↔ 태블릿)로 기록을 옮기려면 아래 백업 코드를 복사해 붙여넣으세요.</p>
+      <label class="modal-label">내 현재 기록 코드 (복사용):</label>
+      <input type="text" id="export-code" class="modal-input" readonly />
+      <label class="modal-label" style="margin-top:12px;">백업 코드 불러오기:</label>
+      <input type="text" id="import-code" class="modal-input" placeholder="여기에 백업 코드를 붙여넣으세요" />
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="btn-close-modal">닫기</button>
+        <button class="btn btn-primary" id="btn-apply-import">기록 복원하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data/manifest.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
