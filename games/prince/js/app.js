@@ -258,7 +258,7 @@ window.GameModules['prince'] = (function () {
       };
     }
     rootEl.querySelector('#btn-p-lobby').onclick = () => {
-      if (window.ArchivePortal) window.ArchivePortal.renderLobby();
+      if (window.ArchivePortal) window.ArchivePortal.showLobby();
     };
 
     if (window.PRINCE_MANIFEST && window.PRINCE_MANIFEST.length > 0) {

@@ -35,6 +35,14 @@
     }
   }
 
+  function unmountGenre(genreId) {
+    if (!genreId) return;
+    const mod = window.GameModules && window.GameModules[genreId];
+    if (mod && typeof mod.unmount === 'function') {
+      try { mod.unmount(); } catch (_) {}
+    }
+  }
+
   function renderQuickBar(genres) {
     const bar = document.getElementById('portalQuickBar');
     if (!bar) return;
@@ -53,7 +61,6 @@
     bar.querySelectorAll('[data-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.filter;
-        activeFilter = target;
         if (target !== 'all') {
           openGenre(target);
         } else {
@@ -71,14 +78,10 @@
     const genres = getRegistry();
     renderQuickBar(genres);
 
-    const visibleGenres = activeFilter === 'all'
-      ? genres
-      : genres.filter((g) => g.id === activeFilter);
-
     lobbyEl.style.display = 'grid';
     stageEl.style.display = 'none';
 
-    lobbyEl.innerHTML = visibleGenres.map((g) => {
+    lobbyEl.innerHTML = genres.map((g) => {
       const done = getGenreProgress(g.id).length;
       const coverSrc = g.cover || '';
       return `
@@ -118,6 +121,10 @@
     const genre = genres.find((g) => g.id === genreId);
     if (!genre) return;
 
+    if (activeGenreId && activeGenreId !== genre.id) {
+      unmountGenre(activeGenreId);
+    }
+
     activeGenreId = genre.id;
     activeFilter = genre.id;
     renderQuickBar(genres);
@@ -139,19 +146,33 @@
   }
 
   function showLobby() {
-    const prevMod = activeGenreId && window.GameModules && window.GameModules[activeGenreId];
-    if (prevMod && typeof prevMod.unmount === 'function') {
-      prevMod.unmount();
-    }
+    unmountGenre(activeGenreId);
     activeGenreId = null;
     activeFilter = 'all';
+
+    const stageEl = document.getElementById('portalStage');
+    if (stageEl) {
+      stageEl.innerHTML = '';
+      stageEl.style.display = 'none';
+    }
+
     const backBtn = document.getElementById('backToLobbyBtn');
     if (backBtn) backBtn.style.display = 'none';
+
+    document.body.classList.remove('prince-active', 'prince-show-chrome');
     renderLobby();
   }
 
   function init() {
-    document.getElementById('backToLobbyBtn')?.addEventListener('click', showLobby);
+    const backBtn = document.getElementById('backToLobbyBtn');
+    if (backBtn && !backBtn.dataset.bound) {
+      backBtn.dataset.bound = '1';
+      backBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        showLobby();
+      });
+    }
     renderLobby();
   }
 
